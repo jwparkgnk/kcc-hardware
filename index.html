@@ -27,10 +27,15 @@ const EXEC_URL = 'https://script.google.com/macros/s/AKfycbyyUEDwNSPqiZP5OqxYD8y
 
 const frame = document.getElementById('portal');
 
+// 마지막에 고른 지점 (이 기기의 브라우저에만 저장)
+function savedBranch() {
+  try { return localStorage.getItem('hwBranch') || ''; } catch (err) { return ''; }
+}
 // 이 페이지의 옵션(page, view 등)을 포털 주소에 붙이고, "GitHub 안에서 열림" 표시(embed=1)를 더합니다.
 function portalUrlFrom(search) {
   const target = new URL(EXEC_URL);
   new URLSearchParams(search).forEach(function (v, k) { if (k !== 'embed') target.searchParams.set(k, v); });
+  if (!target.searchParams.get('branch') && savedBranch()) target.searchParams.set('branch', savedBranch());
   target.searchParams.set('embed', '1');
   return target.toString();
 }
@@ -38,6 +43,7 @@ function portalUrlFrom(search) {
 function searchFrom(portalUrl) {
   const u = new URL(portalUrl);
   u.searchParams.delete('embed');
+  u.searchParams.delete('branch');
   const q = u.searchParams.toString();
   return q ? '?' + q : location.pathname;
 }
@@ -52,10 +58,17 @@ frame.src = portalUrlFrom(location.search);
 // 포털 안에서 메뉴를 누르면(embednav가 알려줌) 이 화면 안에서 페이지를 바꿉니다.
 window.addEventListener('message', function (e) {
   const fromGoogle = /\.googleusercontent\.com$/.test(new URL(e.origin).hostname) || e.origin === 'https://script.google.com';
-  if (!fromGoogle || !e.data || e.data.type !== 'hw-nav' || typeof e.data.url !== 'string') return;
+  if (!fromGoogle || !e.data) return;
+  // 발주 화면에서 지점을 고르면 기억해 두었다가 다음 접속 때 먼저 선택해 줍니다.
+  if (e.data.type === 'hw-branch') {
+    if (/^[\w-]{1,20}$/.test(e.data.branch)) { try { localStorage.setItem('hwBranch', e.data.branch); } catch (err) {} }
+    return;
+  }
+  if (e.data.type !== 'hw-nav' || typeof e.data.url !== 'string') return;
   let next;
   try { next = new URL(e.data.url); } catch (err) { return; }
   if (next.origin + next.pathname !== new URL(EXEC_URL).origin + new URL(EXEC_URL).pathname) return; // 이 포털 주소만 허용
+  if (savedBranch()) next.searchParams.set('branch', savedBranch());
   next.searchParams.set('embed', '1');
   loadFrame(next.toString());
   history.pushState({}, '', searchFrom(next.toString()));
