@@ -53,7 +53,13 @@ function loadFrame(url) {
   try { frame.contentWindow.location.replace(url); } catch (err) { frame.src = url; }
 }
 
-frame.src = portalUrlFrom(location.search);
+// 인쇄 주소는 열쇠를 # 뒤에 넣습니다(GitHub 서버로 보내지 않으려고). 여기서 읽어 포털에 전달합니다.
+function pageOptions() {
+  const hash = location.hash.slice(1);
+  return location.search + (hash ? (location.search ? '&' : '?') + hash : '');
+}
+
+frame.src = portalUrlFrom(pageOptions());
 
 // 포털 안에서 메뉴를 누르면(embednav가 알려줌) 이 화면 안에서 페이지를 바꿉니다.
 window.addEventListener('message', function (e) {
@@ -75,7 +81,7 @@ window.addEventListener('message', function (e) {
 });
 
 // 브라우저 뒤로가기/앞으로가기
-window.addEventListener('popstate', function () { loadFrame(portalUrlFrom(location.search)); });
+window.addEventListener('popstate', function () { loadFrame(portalUrlFrom(pageOptions())); });
 </script>
 </body>
 </html>
