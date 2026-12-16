@@ -114,6 +114,19 @@ window.addEventListener('popstate', function () { loadFrame(portalUrlFrom(pageOp
   const isApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const printing = new URLSearchParams(pageOptions()).get('page') === 'printslip';
   function hidden() { if (printing) return true; try { return Date.now() < Number(localStorage.getItem(KEY) || 0); } catch (err) { return false; } }
+  function hide() {
+    box.hidden = true;
+    try { localStorage.setItem(KEY, String(Date.now() + 30 * 864e5)); } catch (err) {}
+  }
+  // 카카오톡 안의 브라우저는 앱 설치를 지원하지 않음 → 휴대폰의 기본 브라우저로 열어 주는 버튼으로 바꿈
+  if (/KAKAOTALK/i.test(navigator.userAgent)) {
+    document.getElementById('installText').textContent = '카톡에서는 설치가 안 돼요.';
+    go.textContent = '브라우저로';
+    go.addEventListener('click', function () { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); });
+    document.getElementById('installNo').addEventListener('click', hide);
+    if (!hidden()) box.hidden = false;
+    return;
+  }
   let prompt = null;
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
@@ -122,10 +135,7 @@ window.addEventListener('popstate', function () { loadFrame(portalUrlFrom(pageOp
   });
   window.addEventListener('appinstalled', function () { box.hidden = true; });
   go.addEventListener('click', function () { box.hidden = true; if (prompt) { prompt.prompt(); prompt = null; } });
-  document.getElementById('installNo').addEventListener('click', function () {
-    box.hidden = true;
-    try { localStorage.setItem(KEY, String(Date.now() + 30 * 864e5)); } catch (err) {}
-  });
+  document.getElementById('installNo').addEventListener('click', hide);
   // 아이폰·아이패드는 설치 버튼을 만들 수 없어서 방법만 알려줌
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios && !isApp && !hidden()) {
